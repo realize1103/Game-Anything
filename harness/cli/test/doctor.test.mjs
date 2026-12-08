@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { skillInventory } from '../lib/doctor.mjs';
+import { doctor, skillInventory } from '../lib/doctor.mjs';
 import { HOSTS } from '../lib/hosts.mjs';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -56,4 +56,25 @@ test('doctor counts nanobot skills only when they are copies inside the skill fo
   const copied = skillInventory(cwd);
   assert.equal(copied.skills.nanobot.ok, true);
   assert.equal(copied.skills.nanobot.workingEntry, true);
+});
+
+test('doctor reports local LLM adapter state without exposing apiKey', async (t) => {
+  const prevModel = process.env.GA_LOCAL_LLM_MODEL;
+  const prevBase = process.env.GA_LOCAL_LLM_BASE_URL;
+  const prevKey = process.env.GA_LOCAL_LLM_API_KEY;
+  process.env.GA_LOCAL_LLM_MODEL = 'gemma4:12b';
+  process.env.GA_LOCAL_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.GA_LOCAL_LLM_API_KEY = 'secret-test-key';
+  t.after(() => {
+    if (prevModel === undefined) delete process.env.GA_LOCAL_LLM_MODEL; else process.env.GA_LOCAL_LLM_MODEL = prevModel;
+    if (prevBase === undefined) delete process.env.GA_LOCAL_LLM_BASE_URL; else process.env.GA_LOCAL_LLM_BASE_URL = prevBase;
+    if (prevKey === undefined) delete process.env.GA_LOCAL_LLM_API_KEY; else process.env.GA_LOCAL_LLM_API_KEY = prevKey;
+  });
+  const lines = [];
+  const report = await doctor({ cwd: repo, log: (line) => lines.push(line) });
+  assert.equal(report.localLlm.configured, true);
+  assert.equal(report.localLlm.model, 'gemma4:12b');
+  assert.equal(report.localLlm.baseUrl, 'http://127.0.0.1:11434/v1');
+  assert.equal('apiKey' in report.localLlm, false);
+  assert.ok(lines.some((line) => line.includes('Local LLM adapter: configured (gemma4:12b @ http://127.0.0.1:11434/v1)')));
 });

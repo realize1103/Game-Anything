@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { artLines } from './assets.mjs';
 import { engineInventory, reportEngines } from './doctor-engines.mjs';
+import { describeLocalLlm } from './local-llm-judge.mjs';
 import { describeImageHost, isModelHost } from './review-host.mjs';
 import { loadPackage, UsageError } from './runtime.mjs';
 import { HOSTS, hostCommands } from './hosts.mjs';
@@ -114,6 +115,9 @@ export async function doctor({ cwd = process.cwd(), pkg, host, requireBrowser = 
   log('Model hosts: ' + Object.entries(modelHosts).map(([host, status]) =>
     `${host} (${status.configured ? 'configured' : 'not configured'})`).join(', '));
   log('Model host override: command:<argv> reads the prompt on stdin and emits JSON on stdout.');
+  const { configured: localConfigured, baseUrl: localBaseUrl, model: localModel } = describeLocalLlm();
+  const localLlm = { configured: localConfigured, baseUrl: localBaseUrl, model: localModel };
+  log(`Local LLM adapter: ${localLlm.configured ? `configured (${localLlm.model} @ ${localLlm.baseUrl})` : `not configured (set GA_LOCAL_LLM_MODEL; default ${localLlm.baseUrl})`}`);
   for (const entry of HOSTS) {
     const host = entry.id;
     const status = hosts[host];
@@ -145,5 +149,5 @@ export async function doctor({ cwd = process.cwd(), pkg, host, requireBrowser = 
   const engines = engineInventory({ cwd });
   reportEngines(engines, log);
   const ok = node.ok && (!requireBrowser || browser.ok) && (!host || skills[host].workingEntry);
-  return { ok, headless: { ok: node.ok }, browser, node, ...(browser.engine === 'chromium' && { chromium: browser }), source, skills, hosts, modelHosts, art, engines };
+  return { ok, headless: { ok: node.ok }, browser, node, ...(browser.engine === 'chromium' && { chromium: browser }), source, skills, hosts, modelHosts, localLlm, art, engines };
 }
