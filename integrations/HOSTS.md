@@ -151,3 +151,36 @@ host for model calls such as first-look and arena policies. Use `inherit` to
 name any additional environment variables the adapter needs.
 Existing screenshot integrations can also use `GA_REVIEW_COMMAND` and
 `GA_REVIEW_OUT`.
+
+## Local models
+
+To run first-look, visual judge, arena policies, or evolution against a local
+OpenAI-compatible endpoint (such as Ollama) with no cloud API required, pass the
+bundled `harness/cli/lib/local-llm-judge.mjs` adapter through `command:<argv>`:
+
+```sh
+export GA_LOCAL_LLM_MODEL="gemma4:12b"
+npx ga verify my-game --only firstlook \
+  --firstlook-provider 'command:["node","/path/to/game-anything/harness/cli/lib/local-llm-judge.mjs"]'
+```
+
+Environment variables:
+
+- `GA_LOCAL_LLM_BASE_URL` — OpenAI-compatible base URL (default: `http://127.0.0.1:11434/v1`).
+- `GA_LOCAL_LLM_MODEL` — model name for the local endpoint. Falls back to `GA_REVIEW_MODEL` when supplied (for example via `--judge-model`); otherwise required.
+- `GA_LOCAL_LLM_API_KEY` — bearer token sent in `Authorization` (default: `ollama`, ignored by Ollama).
+- `GA_LOCAL_LLM_TIMEOUT_MS` — per-request timeout in milliseconds (default: `110000`, below the 120 s judge timeout).
+
+The adapter reads the prompt on stdin, attaches any images in `GA_REVIEW_DIR/images/`
+as base64 `image_url` parts, requests `response_format: {"type": "json_object"}` when
+supported, validates required keys against `schema.json`, and prints one JSON value
+to stdout.
+
+**Builder and judge model split:** `ga judge` requires the judge model to differ
+from the recorded builder model unless `--allowSameModel` is passed. Use a coding
+model in your coding-assistant host to build the game and a distinct vision-capable
+model for judging (for example, a coding model in OpenCode for building and a
+separate vision model for first-look and visual judge). On memory-constrained
+machines, run the builder and judge sequentially so both models do not need to be
+loaded at once.
+
