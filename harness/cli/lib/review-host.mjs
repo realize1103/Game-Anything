@@ -11,6 +11,7 @@ export const IMAGE_HOSTS = Object.freeze([...MODEL_HOSTS, 'command']);
 
 const MODEL_OUTPUT_LIMIT = 4 * 1024 * 1024;
 const BASE_ENV = /^(?:PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_[A-Z_]+|TERM|TMPDIR|TMP|TEMP|SYSTEMROOT|PATHEXT)$/i;
+const LOCAL_LLM_ENV = /^GA_LOCAL_LLM_(?:BASE_URL|MODEL|API_KEY|TIMEOUT_MS)$/;
 const AUTH = {
   codex: ['OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_HOME'],
   claude: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR'],
@@ -69,7 +70,7 @@ export function modelHostAdapter(host, cwd = process.cwd()) {
 export function adapterEnvironment(adapter, operation, extra = {}) {
   const allowed = new Set(adapter.inherit);
   return {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => BASE_ENV.test(key) || allowed.has(key))),
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => BASE_ENV.test(key) || LOCAL_LLM_ENV.test(key) || allowed.has(key))),
     GA_HOST_OPERATION: operation, ...extra,
   };
 }
@@ -132,7 +133,7 @@ export function modelAttempt(host, args, prompt, { cwd, timeout, env }) {
   });
 }
 
-function requiredKeys(object, schema, host) {
+export function requiredKeys(object, schema, host) {
   if (!object || typeof object !== 'object' || Array.isArray(object)) throw new Error(`${host} reviewer returned no JSON object`);
   for (const key of schema.required ?? []) {
     if (!Object.hasOwn(object, key)) throw new Error(`${host} reviewer answer is missing "${key}"`);
